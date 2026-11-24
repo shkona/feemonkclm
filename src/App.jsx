@@ -11,6 +11,7 @@ import VisitsCalendar from "./VisitsCalendar.jsx";
 import FunnelSuccess from "./FunnelSuccess.jsx";
 import Reports from "./Reports.jsx";
 import EmailMarketing from "./EmailMarketing.jsx";
+import { isChannelPartner, CHANNEL_PARTNER_VIEWS } from "./roles.js";
 
 const INST_TYPES = ["Engineering College","Medical College","K-12 School","Skill Dev Institute","University","Management Institute","Polytechnic","Other"];
 const BIZ_TYPES = ["Trust/Society","Private Limited","Partnership Firm","LLP","Proprietorship","Other"];
@@ -196,7 +197,7 @@ export { Btn, Alert };
 export default function App(){
   const [currentUser,setCurrentUser]=useState(null);
   const [authLoading,setAuthLoading]=useState(true);
-  const [view,setView]=useState("dashboard");
+  const [requestedView,setView]=useState("dashboard");
   const [selectedLeadId,setSelectedLeadId]=useState(null);
   const [refreshTrigger,setRefreshTrigger]=useState(0);
   const [recovery,setRecovery]=useState(STARTED_IN_RECOVERY);
@@ -237,6 +238,8 @@ export default function App(){
   if(!currentUser)return <LoginScreen onLogin={u=>{setLinkError("");setLoginNotice("");setCurrentUser(u);}} notice={loginNotice} initialError={linkError}/>;
 
   const isMgmt=currentUser.role==="Management";
+  const isPartner=isChannelPartner(currentUser);
+  const view=isPartner&&!CHANNEL_PARTNER_VIEWS.includes(requestedView)?"dashboard":requestedView;
   const navItems=[
   {id:"dashboard",icon:"📊",label:"Dashboard"},
   {id:"pipeline",icon:"📋",label:"Pipeline"},
@@ -245,7 +248,7 @@ export default function App(){
   {id:"funnel",icon:"📈",label:"Funnel Success"},
   {id:"reports",icon:"📊",label:"Reports"},
   ...(isMgmt?[{id:"approvals",icon:"✅",label:"Approvals"},{id:"users",icon:"👥",label:"Users"}]:[]),
-];
+].filter(item=>!isPartner||CHANNEL_PARTNER_VIEWS.includes(item.id));
 const pageTitle={dashboard:"Dashboard",pipeline:"Pipeline",emailmarketing:"Email Marketing",approvals:"Pending Approvals",users:"User Management",visits:"Visits",funnel:"Funnel Success",reports:"Reports",new:"New Lead"};
   const roleColors={Sales:{background:"#2563eb"},["Channel Partner"]:{background:"#d97706"},Management:{background:"#6d28d9"}};
 

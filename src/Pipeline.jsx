@@ -33,7 +33,7 @@ export default function Pipeline({currentUser,onSelectLead,refreshKey}){
   },[refreshKey]);
 
   useEffect(()=>{
-    loadUsers();
+    if(currentUser.role==="Management")loadUsers();
   },[]);
 
   const loadLeads=async()=>{
@@ -143,7 +143,8 @@ export default function Pipeline({currentUser,onSelectLead,refreshKey}){
           </select>
         </div>
 
-        {/* User Dropdown */}
+        {/* User Dropdown (Management only; everyone else only ever sees their own leads) */}
+        {currentUser.role==="Management"&&(
         <div>
           <label style={{display:"block",fontSize:10,fontWeight:600,color:"#475569",marginBottom:4}}>Filter by User</label>
           <select value={filterUser} onChange={e=>setFilterUser(e.target.value)} style={{padding:"6px 12px",borderRadius:6,border:"1px solid #e2e8f0",background:"#fff",color:"#64748b",fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit",minWidth:150}}>
@@ -151,6 +152,7 @@ export default function Pipeline({currentUser,onSelectLead,refreshKey}){
             {users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}
           </select>
         </div>
+        )}
       </div>
 
       {/* Leads Table */}

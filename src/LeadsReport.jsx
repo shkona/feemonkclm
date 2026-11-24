@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 import { exportToCSV } from "./exportUtils.js";
 
 export default function LeadsReport({currentUser}){
+  const isMgmt=currentUser.role==="Management";
   const [leads,setLeads]=useState([]);
   const [loading,setLoading]=useState(true);
   const [users,setUsers]=useState([]);
@@ -29,9 +30,10 @@ export default function LeadsReport({currentUser}){
 
   const loadInitialData=async()=>{
     try{
-      // Load users
-      const {data:usersData}=await supabase.from("users").select("id,name").order("name");
-      if(usersData)setUsers(usersData);
+      if(isMgmt){
+        const {data:usersData}=await supabase.from("users").select("id,name").order("name");
+        if(usersData)setUsers(usersData);
+      }
 
       setLeadTypes(["K-12", "Higher Ed", "Upskilling", "Study Abroad", "Channel Partner"]);
     }catch(err){
@@ -45,7 +47,9 @@ export default function LeadsReport({currentUser}){
     try{
       let query=supabase.from("leads").select("id,name,created_at,created_by,users!leads_created_by_fkey(name),status").order("created_at",{ascending:false});
       
-      if(filterAssociate){
+      if(!isMgmt){
+        query=query.eq("created_by",currentUser.id);
+      }else if(filterAssociate){
         query=query.eq("created_by",filterAssociate);
       }
 
@@ -137,10 +141,11 @@ export default function LeadsReport({currentUser}){
 
       {/* Filters */}
       <div style={{background:"#fff",borderRadius:10,border:"1px solid #e2e8f0",padding:16,marginBottom:20}}>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:16,alignItems:"flex-end",flexWrap:"wrap"}}>
+        <div style={{display:"grid",gridTemplateColumns:isMgmt?"1fr 1fr 1fr":"1fr 1fr",gap:16,alignItems:"flex-end",flexWrap:"wrap"}}>
+          {isMgmt&&(
           <div>
             <label style={{display:"block",fontSize:11,fontWeight:600,color:"#475569",marginBottom:4,textTransform:"uppercase"}}>Associate</label>
-            <select 
+            <select
               value={filterAssociate}
               onChange={e=>setFilterAssociate(e.target.value)}
               style={{width:"100%",padding:"8px 10px",borderRadius:6,border:"1px solid #e2e8f0",fontSize:12,fontFamily:"inherit",boxSizing:"border-box"}}
@@ -149,6 +154,7 @@ export default function LeadsReport({currentUser}){
               {users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}
             </select>
           </div>
+          )}
 
           <div>
             <label style={{display:"block",fontSize:11,fontWeight:600,color:"#475569",marginBottom:4,textTransform:"uppercase"}}>From Date</label>

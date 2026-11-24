@@ -59,7 +59,7 @@ export default function Dashboard({currentUser,onNavigate}){
   const [totalCount,setTotalCount]=useState(0);
 
   useEffect(()=>{
-    supabase.from("users").select("id,name").order("name").then(({data})=>setUsers(data||[]));
+    if(currentUser.role==="Management")supabase.from("users").select("id,name").order("name").then(({data})=>setUsers(data||[]));
   },[]);
 
   const applyFilters=q=>{
