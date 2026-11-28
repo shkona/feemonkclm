@@ -27,6 +27,9 @@ export default function Pipeline({currentUser,onSelectLead,refreshKey}){
   const [filterToDate,setFilterToDate]=useState("");
   const [filterLender,setFilterLender]=useState("");
   const [users,setUsers]=useState([]);
+  const [search,setSearch]=useState("");
+  const [showSuggest,setShowSuggest]=useState(false);
+  const [sort,setSort]=useState({key:"date",dir:"desc"});
 
   useEffect(()=>{
     loadLeads();
@@ -59,7 +62,16 @@ export default function Pipeline({currentUser,onSelectLead,refreshKey}){
     }
   };
 
+  const query=search.trim().toLowerCase();
+  const matchesSearch=l=>!query||[l.name,l.legal_name,l.contact_name,l.contact_email,l.website].some(v=>v&&String(v).toLowerCase().includes(query));
+
+  // Suggestions look across every lead you can see, ignoring the other filters, so a lead can always be found and opened
+  const suggestions=query?leads.filter(matchesSearch).sort((a,b)=>(a.name||"").localeCompare(b.name||"",undefined,{sensitivity:"base"})).slice(0,8):[];
+
+  const toggleSort=key=>setSort(s=>s.key===key?{key,dir:s.dir==="asc"?"desc":"asc"}:{key,dir:key==="name"?"asc":"desc"});
+
   const filtered=leads.filter(l=>{
+    if(!matchesSearch(l))return false;
     const statusMatch=filterStatus==="ALL"||l.status===filterStatus;
     const userMatch=filterUser===""||l.created_by===filterUser;
     
@@ -85,10 +97,60 @@ export default function Pipeline({currentUser,onSelectLead,refreshKey}){
     }
 
     return statusMatch&&userMatch&&dateMatch&&lenderMatch;
+  }).sort((a,b)=>{
+    const cmp=sort.key==="name"
+      ?(a.name||"").localeCompare(b.name||"",undefined,{sensitivity:"base"})
+      :new Date(a.created_at)-new Date(b.created_at);
+    return sort.dir==="asc"?cmp:-cmp;
   });
+
+  const sortableTh=(label,key)=>{
+    const active=sort.key===key;
+    return(
+      <th key={key} onClick={()=>toggleSort(key)} aria-sort={active?(sort.dir==="asc"?"ascending":"descending"):"none"} title={`Sort by ${label.toLowerCase()}`} style={{textAlign:"left",padding:"9px 12px",fontSize:11,color:active?"#2563eb":"#64748b",fontWeight:600,textTransform:"uppercase",letterSpacing:".4px",borderBottom:"1px solid #f1f5f9",background:"#fafafa",whiteSpace:"nowrap",cursor:"pointer",userSelect:"none"}}>
+        {label} <span style={{opacity:active?1:0.35}}>{active?(sort.dir==="asc"?"▲":"▼"):"↕"}</span>
+      </th>
+    );
+  };
 
   return(
     <div>
+      {/* Search */}
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:16,flexWrap:"wrap"}}>
+        <div style={{position:"relative",flex:"1 1 320px",maxWidth:460}}>
+          <input
+            type="text"
+            value={search}
+            onChange={e=>{setSearch(e.target.value);setShowSuggest(true);}}
+            onFocus={()=>setShowSuggest(true)}
+            onBlur={()=>setShowSuggest(false)}
+            onKeyDown={e=>{if(e.key==="Escape")setShowSuggest(false);}}
+            placeholder="🔍  Search institute, contact, email or URL"
+            aria-label="Search leads"
+            style={{width:"100%",padding:"9px 34px 9px 12px",borderRadius:8,border:"1px solid #cbd5e1",fontSize:13,fontFamily:"inherit",boxSizing:"border-box",outline:"none",background:"#fff"}}
+          />
+          {search&&(
+            <button onMouseDown={e=>e.preventDefault()} onClick={()=>{setSearch("");setShowSuggest(false);}} aria-label="Clear search" style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:16,color:"#94a3b8",padding:"0 4px"}}>×</button>
+          )}
+          {showSuggest&&query&&(
+            <div style={{position:"absolute",top:"calc(100% + 4px)",left:0,right:0,background:"#fff",border:"1px solid #e2e8f0",borderRadius:8,boxShadow:"0 8px 20px rgba(0,0,0,0.12)",zIndex:30,overflow:"hidden"}}>
+              {suggestions.length===0?(
+                <div style={{padding:"10px 12px",fontSize:12,color:"#94a3b8"}}>No leads match</div>
+              ):suggestions.map(l=>(
+                <div key={l.id} onMouseDown={e=>{e.preventDefault();setShowSuggest(false);onSelectLead(l.id);}} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"8px 12px",cursor:"pointer",borderBottom:"1px solid #f8fafc"}} onMouseEnter={e=>e.currentTarget.style.background="#f1f5f9"} onMouseLeave={e=>e.currentTarget.style.background=""}>
+                  <div style={{minWidth:0}}>
+                    <div style={{fontSize:13,fontWeight:600,color:"#1e293b",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{l.name}</div>
+                    {l.legal_name&&l.legal_name!==l.name&&<div style={{fontSize:11,color:"#94a3b8",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{l.legal_name}</div>}
+                  </div>
+                  <Badge status={l.status}/>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        {!loading&&<span style={{fontSize:12,color:"#64748b"}}>{filtered.length===leads.length?`${leads.length} leads`:`${filtered.length} of ${leads.length} leads`}</span>}
+      </div>
+
       {/* Filters */}
       <div style={{display:"flex",gap:16,marginBottom:20,flexWrap:"wrap",alignItems:"flex-end"}}>
         {/* Status Filters */}
@@ -164,13 +226,14 @@ export default function Pipeline({currentUser,onSelectLead,refreshKey}){
             <thead>
               <tr>
                 {["Institute","Created By","Source","Turnover","Status","Progress","Fibe","Avanse","Date"].map(h=>
+                  h==="Institute"?sortableTh("Institute","name"):h==="Date"?sortableTh("Date","date"):
                   <th key={h} style={{textAlign:"left",padding:"9px 12px",fontSize:11,color:"#64748b",fontWeight:600,textTransform:"uppercase",letterSpacing:".4px",borderBottom:"1px solid #f1f5f9",background:"#fafafa",whiteSpace:"nowrap"}}>{h}</th>
                 )}
               </tr>
             </thead>
             <tbody>
               {filtered.length===0?
-                <tr><td colSpan={9} style={{textAlign:"center",padding:40,color:"#94a3b8",fontSize:13}}>No leads found.</td></tr>
+                <tr><td colSpan={9} style={{textAlign:"center",padding:40,color:"#94a3b8",fontSize:13}}>{query?`No leads match "${search.trim()}"`:"No leads found."}</td></tr>
               :
                 filtered.map(l=>(
                   <tr key={l.id} onClick={()=>onSelectLead(l.id)} style={{borderBottom:"1px solid #f8fafc",cursor:"pointer",transition:"background .1s"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background=""}>

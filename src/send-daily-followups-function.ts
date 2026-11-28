@@ -120,7 +120,7 @@ serve(async (req) => {
         'Authorization': `Bearer ${resendApiKey}`
       },
       body: JSON.stringify({
-        from: 'FeeMonk <noreply@feemonk.com>',
+        from: Deno.env.get('FROM_EMAIL') ?? 'FeeMonk <noreply@feemonk.com>',
         to: 'onboarding@feemonk.com',
         subject: `Daily Follow-ups - ${new Date().toLocaleDateString('en-IN')}`,
         html: emailHtml

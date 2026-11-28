@@ -3,14 +3,11 @@ import { supabase } from "./supabase";
 import NewLead from "./NewLead.jsx";
 import Dashboard from "./Dashboard.jsx";
 import UserManagement from "./Users.jsx"; 
-import ProposalBuilder from "./ProposalBuilder.jsx"; 
 import Pipeline from "./Pipeline.jsx";
 import LeadDetail from "./LeadDetail.jsx"; 
-import VisitLog from "./VisitLog.jsx";
-import VisitsCalendar from "./VisitsCalendar.jsx";
 import FunnelSuccess from "./FunnelSuccess.jsx";
 import Reports from "./Reports.jsx";
-import EmailMarketing from "./EmailMarketing.jsx";
+import NotificationBell from "./NotificationBell.jsx";
 import { isChannelPartner, CHANNEL_PARTNER_VIEWS } from "./roles.js";
 
 const INST_TYPES = ["Engineering College","Medical College","K-12 School","Skill Dev Institute","University","Management Institute","Polytechnic","Other"];
@@ -243,13 +240,11 @@ export default function App(){
   const navItems=[
   {id:"dashboard",icon:"📊",label:"Dashboard"},
   {id:"pipeline",icon:"📋",label:"Pipeline"},
-  {id:"emailmarketing",icon:"🧲",label:"Email Marketing"},
-  {id:"visits",icon:"📍",label:"Visits"},
   {id:"funnel",icon:"📈",label:"Funnel Success"},
   {id:"reports",icon:"📊",label:"Reports"},
-  ...(isMgmt?[{id:"approvals",icon:"✅",label:"Approvals"},{id:"users",icon:"👥",label:"Users"}]:[]),
+  ...(isMgmt?[{id:"users",icon:"👥",label:"Users"}]:[]),
 ].filter(item=>!isPartner||CHANNEL_PARTNER_VIEWS.includes(item.id));
-const pageTitle={dashboard:"Dashboard",pipeline:"Pipeline",emailmarketing:"Email Marketing",approvals:"Pending Approvals",users:"User Management",visits:"Visits",funnel:"Funnel Success",reports:"Reports",new:"New Lead"};
+const pageTitle={dashboard:"Dashboard",pipeline:"Pipeline",users:"User Management",funnel:"Funnel Success",reports:"Reports",new:"New Lead"};
   const roleColors={Sales:{background:"#2563eb"},["Channel Partner"]:{background:"#d97706"},Management:{background:"#6d28d9"}};
 
   return(
@@ -275,6 +270,7 @@ const pageTitle={dashboard:"Dashboard",pipeline:"Pipeline",emailmarketing:"Email
         <div style={S.topbar}>
           <span style={{fontSize:16,fontWeight:600,color:"#1e293b"}}>{pageTitle[view]||"FeeMonk CLM"}</span>
           <div style={{display:"flex",alignItems:"center",gap:12}}>
+            <NotificationBell currentUser={currentUser} onOpenLead={id=>{setSelectedLeadId(id);setView("pipeline");}}/>
             <Btn onClick={()=>{setView("new");setSelectedLeadId(null);}} style={{background:"#1e3a8a",borderColor:"#1e3a8a",color:"#fff",fontWeight:600}}>+ New Lead</Btn>
             <div style={{display:"flex",alignItems:"center",gap:8}}>
               <div style={{width:30,height:30,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontSize:12,fontWeight:700,...(roleColors[currentUser.role]||{background:"#64748b"})}}>{currentUser.name.split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase()}</div>
@@ -298,17 +294,9 @@ const pageTitle={dashboard:"Dashboard",pipeline:"Pipeline",emailmarketing:"Email
               <Pipeline currentUser={currentUser} onSelectLead={id=>setSelectedLeadId(id)} refreshKey={refreshTrigger}/>
             </div>
           )}
-          {view==="pipeline"&&selectedLeadId&&<LeadDetail leadId={selectedLeadId} currentUser={currentUser} onBack={()=>setSelectedLeadId(null)} onNavigate={(v,params)=>{if(v==="proposal"){setView("proposal");} else {setView(v);}}} onRefresh={()=>setRefreshTrigger(t=>t+1)}/>}
-          {view==="emailmarketing"&&<EmailMarketing currentUser={currentUser}/>}
+          {view==="pipeline"&&selectedLeadId&&<LeadDetail leadId={selectedLeadId} currentUser={currentUser} onBack={()=>setSelectedLeadId(null)} onRefresh={()=>setRefreshTrigger(t=>t+1)}/>}
           {view==="new"&&<NewLead currentUser={currentUser} onSubmit={()=>setView("pipeline")} onCancel={()=>setView("dashboard")}/>}
-          {view==="approvals"&&isMgmt&&(
-            <div>
-              <div style={{marginBottom:20}}><h1 style={{fontSize:18,fontWeight:700,color:"#1e293b",margin:0}}>Pending Approvals</h1><p style={{fontSize:13,color:"#64748b",margin:"4px 0 0"}}>Leads and proposals awaiting your review.</p></div>
-              <Pipeline currentUser={currentUser} onSelectLead={id=>{setSelectedLeadId(id);setView("pipeline");}} refreshKey={refreshTrigger}/>
-            </div>
-          )}
           {view==="users"&&isMgmt&&<UserManagement currentUser={currentUser}/>}
-          {view==="visits"&&<VisitsCalendar currentUser={currentUser}/>}
 {view==="funnel"&&<FunnelSuccess currentUser={currentUser}/>}
   {view==="reports"&&<Reports currentUser={currentUser}/>}
         </div>

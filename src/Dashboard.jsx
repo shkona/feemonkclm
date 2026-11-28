@@ -23,7 +23,7 @@ const PAGE_SIZE = 20;
 
 const PERIODS = [
   {id:"ytd",       label:"Current YTD"},
-  {id:"mtd",       label:"Current MTD"},
+  {id:"mtd",       label:"Current Month"},
   {id:"lastMonth", label:"Last Month"},
   {id:"lastWeek",  label:"Last Week"},
 ];

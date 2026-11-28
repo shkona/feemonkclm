@@ -5,6 +5,8 @@ import StageHistory from "./StageHistory.jsx";
 import AddFollowUpModal from "./AddFollowUpModal.jsx";
 import TransferLeadOwnerModal from "./TransferLeadOwnerModal.jsx";
 import { LENDERS, LENDER_STATUS, getLenderStatus, LenderStatusModal } from "./lenderStatus.jsx";
+import { PreSalesModal, PreSalesSection } from "./PreSales.jsx";
+import { getExtraFields, websiteHref } from "./leadFields.js";
 
 const STATUS_META = {
   LEAD_CREATED:     {label:"Lead Created",    color:"#64748b", bg:"#f1f5f9"},
@@ -22,17 +24,7 @@ function Badge({status}){
   return <span style={{display:"inline-flex",alignItems:"center",padding:"4px 10px",borderRadius:20,fontSize:11,fontWeight:600,whiteSpace:"nowrap",background:m.bg,color:m.color}}>{m.label}</span>;
 }
 
-function extractDomain(url){
-  if(!url)return null;
-  try{
-    const urlObj=new URL(url);
-    return urlObj.hostname.replace(/^www\./,"");
-  }catch{
-    return url;
-  }
-}
-
-export default function LeadDetail({leadId,currentUser,onBack,onNavigate,onRefresh}){
+export default function LeadDetail({leadId,currentUser,onBack,onRefresh}){
   const [lead,setLead]=useState(null);
   const [loading,setLoading]=useState(true);
   const [showRejectModal,setShowRejectModal]=useState(false);
@@ -43,6 +35,8 @@ export default function LeadDetail({leadId,currentUser,onBack,onNavigate,onRefre
   const [showStatusModal,setShowStatusModal]=useState(false);
   const [newStatus,setNewStatus]=useState("");
   const [lenderModal,setLenderModal]=useState(null);
+  const [presales,setPresales]=useState(null);
+  const [showPreSales,setShowPreSales]=useState(false);
 
   const setLenderStatus=async(lender,value)=>{
     try{
@@ -66,6 +60,7 @@ export default function LeadDetail({leadId,currentUser,onBack,onNavigate,onRefre
     try{
       const {data}=await supabase.from("leads").select("*, users!leads_created_by_fkey(name,email,role)").eq("id",leadId).single();
       setLead(data);
+      await loadPresales();
     }catch(err){
       console.error("Error loading lead:",err);
     }finally{
@@ -73,21 +68,10 @@ export default function LeadDetail({leadId,currentUser,onBack,onNavigate,onRefre
     }
   };
 
-  const approveLead=async()=>{
-    try{
-      const {error}=await supabase.from("leads").update({
-        status:"MGMT_VETTED",
-      }).eq("id",leadId);
-
-      if(error)throw error;
-
-      setLead({...lead,status:"MGMT_VETTED"});
-
-      if(onRefresh)onRefresh();
-    }catch(err){
-      console.error("Error approving lead:",err);
-      alert("Failed to approve lead");
-    }
+  const loadPresales=async()=>{
+    const {data,error}=await supabase.from("lead_presales").select("*, users!lead_presales_created_by_fkey(name)").eq("lead_id",leadId).maybeSingle();
+    if(error)console.error("Error loading pre-sales details:",error);
+    setPresales(data||null);
   };
 
   const changeStatus=async()=>{
@@ -147,6 +131,7 @@ export default function LeadDetail({leadId,currentUser,onBack,onNavigate,onRefre
 
   const isManagement=currentUser.role==="Management";
   const canChangeStatus=isManagement||lead.created_by===currentUser.id;
+  const extraFields=getExtraFields(lead,LENDERS.map(l=>l.column));
 
   return(
     <div>
@@ -159,6 +144,7 @@ export default function LeadDetail({leadId,currentUser,onBack,onNavigate,onRefre
           <div>
             <h1 style={{fontSize:24,fontWeight:700,color:"#1e293b",margin:"0 0 8px"}}>{lead.name}</h1>
             {lead.legal_name&&lead.legal_name!==lead.name&&<p style={{fontSize:13,color:"#64748b",margin:0}}>Legal: {lead.legal_name}</p>}
+            {lead.website&&<a href={websiteHref(lead.website)} target="_blank" rel="noopener noreferrer" style={{display:"inline-block",marginTop:6,fontSize:13,color:"#2563eb",textDecoration:"none",wordBreak:"break-all"}}>{lead.website}</a>}
           </div>
           <Badge status={lead.status}/>
         </div>
@@ -175,11 +161,6 @@ export default function LeadDetail({leadId,currentUser,onBack,onNavigate,onRefre
             <div style={{marginBottom:16}}>
               <label style={{fontSize:10,fontWeight:600,color:"#475569",textTransform:"uppercase",letterSpacing:".4px"}}>Industry</label>
               <p style={{fontSize:14,fontWeight:600,color:"#1e293b",margin:"4px 0 0"}}>{lead.industry||"--"}</p>
-            </div>
-
-            <div style={{marginBottom:16}}>
-              <label style={{fontSize:10,fontWeight:600,color:"#475569",textTransform:"uppercase",letterSpacing:".4px"}}>Website</label>
-              {lead.website?<a href={lead.website} target="_blank" rel="noopener noreferrer" style={{fontSize:13,color:"#2563eb",textDecoration:"none",margin:"4px 0 0"}}>{extractDomain(lead.website)} →</a>:<p style={{fontSize:14,color:"#1e293b",margin:"4px 0 0"}}>--</p>}
             </div>
 
             <div style={{marginBottom:16}}>
@@ -234,6 +215,21 @@ export default function LeadDetail({leadId,currentUser,onBack,onNavigate,onRefre
           </div>
         </div>
 
+        {/* Every other field the API returns for this lead */}
+        {extraFields.length>0&&(
+          <div style={{borderTop:"1px solid #e2e8f0",paddingTop:20,marginBottom:24}}>
+            <h2 style={{fontSize:13,fontWeight:700,color:"#1e293b",margin:"0 0 16px"}}>More details</h2>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0 24px"}}>
+              {extraFields.map(f=>(
+                <div key={f.key} style={{marginBottom:16}}>
+                  <label style={{fontSize:10,fontWeight:600,color:"#475569",textTransform:"uppercase",letterSpacing:".4px"}}>{f.label}</label>
+                  <p style={{fontSize:14,fontWeight:600,color:"#1e293b",margin:"4px 0 0",wordBreak:"break-word"}}>{f.value}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Notes */}
         {lead.notes&&(
           <div style={{background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:8,padding:16,marginBottom:24}}>
@@ -252,24 +248,16 @@ export default function LeadDetail({leadId,currentUser,onBack,onNavigate,onRefre
 
         {/* Action Buttons */}
         <div style={{display:"flex",gap:12,paddingTop:20,borderTop:"1px solid #e2e8f0",flexWrap:"wrap"}}>
+          {/* Pre-sales: opens the discovery-call form once; afterwards it is disabled and the details show below */}
+          <button
+            onClick={()=>setShowPreSales(true)}
+            disabled={!!presales}
+            title={presales?"Pre-sales details are already captured for this lead":"Capture the discovery call details"}
+            style={{background:presales?"#e2e8f0":"#0f766e",color:presales?"#94a3b8":"#fff",border:"none",borderRadius:6,padding:"10px 20px",fontSize:13,fontWeight:600,cursor:presales?"not-allowed":"pointer",fontFamily:"inherit"}}
+          >{presales?"✓ Pre-sales done":"📞 Pre-sales"}</button>
+
           {isManagement&&(
             <>
-              {/* Show Approve button only if LEAD_CREATED */}
-              {lead.status==="LEAD_CREATED"&&(
-                <button 
-                  onClick={approveLead}
-                  style={{background:"#10b981",color:"#fff",border:"none",borderRadius:6,padding:"10px 20px",fontSize:13,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}
-                >✓ Approve Lead</button>
-              )}
-
-              {/* Show Create Proposal if not rejected/completed */}
-              {lead.status!=="REJECTED"&&lead.status!=="COMPLETED"&&(
-                <button 
-                  onClick={()=>onNavigate("proposal",{leadId:lead.id})}
-                  style={{background:"#2563eb",color:"#fff",border:"none",borderRadius:6,padding:"10px 20px",fontSize:13,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}
-                >+ Create Proposal</button>
-              )}
-
               {/* Show Reject button if not already rejected/completed */}
               {lead.status!=="REJECTED"&&lead.status!=="COMPLETED"&&(
                 <button 
@@ -320,6 +308,23 @@ export default function LeadDetail({leadId,currentUser,onBack,onNavigate,onRefre
           >Close</button>
         </div>
       </div>
+
+      {/* Pre-sales details, once captured */}
+      {presales&&(
+        <div style={{marginTop:24}}>
+          <PreSalesSection presales={presales}/>
+        </div>
+      )}
+
+      {/* Pre-sales Modal */}
+      {showPreSales&&(
+        <PreSalesModal
+          leadId={lead.id}
+          currentUser={currentUser}
+          onClose={()=>setShowPreSales(false)}
+          onSaved={loadPresales}
+        />
+      )}
 
       {/* Stage History */}
       <div style={{marginTop:24}}>
