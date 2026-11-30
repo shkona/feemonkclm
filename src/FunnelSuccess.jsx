@@ -3,15 +3,15 @@ import { supabase } from "./supabase";
 
 const PAGE_SIZE = 20;
 const PROPOSAL_STATUSES = ["PROPOSAL_SHARED", "MOU_IN_PROGRESS", "COMPLETED"];
+const MOU_STATUSES = ["MOU_IN_PROGRESS", "COMPLETED"];
 
+// Each stage counts every lead that has reached it or gone beyond it
 const STAGES = [
   { id: "leads",     label: "Leads",       color: "#2563eb", test: () => true },
   { id: "proposals", label: "Proposals",   color: "#b45309", test: l => PROPOSAL_STATUSES.includes(l.status) },
+  { id: "mou",       label: "MOU Shared",  color: "#7c3aed", test: l => MOU_STATUSES.includes(l.status) },
   { id: "wins",      label: "Closed Wins", color: "#15803d", test: l => l.status === "COMPLETED" },
 ];
-
-const ROW_H = 76;
-const MIN_WIDTH = 40;
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "0%");
 const fmtDate = d => new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -84,18 +84,14 @@ export default function FunnelSuccess({ currentUser }) {
   const byStage = Object.fromEntries(STAGES.map(s => [s.id, leads.filter(s.test)]));
   const counts = STAGES.map(s => byStage[s.id].length);
 
-  // Funnel geometry: each bar's top is as wide as its own share of leads, its bottom as wide as the next stage's
-  const widths = counts.map((c, i) => (counts[0] > 0 ? Math.max(MIN_WIDTH, (c / counts[0]) * 100) : 100 - 20 * i));
-  const bottoms = widths.map((w, i) => (i < widths.length - 1 ? widths[i + 1] : w * 0.82));
-  const shape = i => {
-    const tl = (100 - widths[i]) / 2, tr = 100 - tl, bl = (100 - bottoms[i]) / 2, br = 100 - bl;
-    return `polygon(${tl}% 0, ${tr}% 0, ${br}% 100%, ${bl}% 100%)`;
-  };
+  // Bars are scaled against the Leads count, which is always the largest stage
+  const barWidth = i => (counts[0] > 0 ? (counts[i] / counts[0]) * 100 : 0);
 
   const notes = [
     "All leads created in this period",
     `${pct(counts[1], counts[0])} of leads`,
     `${pct(counts[2], counts[1])} of proposals · ${pct(counts[2], counts[0])} of leads`,
+    `${pct(counts[3], counts[2])} of MOU shared · ${pct(counts[3], counts[0])} of leads`,
   ];
 
   const active = STAGES.find(s => s.id === stage);
@@ -132,25 +128,24 @@ export default function FunnelSuccess({ currentUser }) {
       {error && <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 8, padding: 12, marginBottom: 16, color: "#b91c1c", fontSize: 12 }}>{error}</div>}
 
       {/* Funnel */}
-      <div style={{ background: "#fff", borderRadius: 10, border: "1px solid #e2e8f0", padding: "16px 20px", marginBottom: 16, opacity: loading ? 0.6 : 1, transition: "opacity .15s" }}>
+      <div style={{ background: "#fff", borderRadius: 10, border: "1px solid #e2e8f0", padding: "12px 14px", marginBottom: 16, opacity: loading ? 0.6 : 1, transition: "opacity .15s" }}>
         {STAGES.map((s, i) => {
           const selected = s.id === stage;
           return (
-            <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 20 }}>
-              <button
-                onClick={() => pickStage(s.id)}
-                aria-pressed={selected}
-                title={`Show ${s.label.toLowerCase()}`}
-                style={{ flex: 1, height: ROW_H, padding: 0, border: "none", background: "none", cursor: "pointer", position: "relative", fontFamily: "inherit" }}
-              >
-                <div style={{ position: "absolute", inset: 0, background: s.color, clipPath: shape(i), opacity: selected ? 1 : 0.55, transition: "opacity .15s" }} />
-                <div style={{ position: "relative", color: "#fff", textAlign: "center", lineHeight: 1.15 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".6px" }}>{s.label}{selected ? " ▾" : ""}</div>
-                  <div style={{ fontSize: 28, fontWeight: 700 }}>{counts[i]}</div>
-                </div>
-              </button>
-              <div style={{ width: 250, fontSize: 12, color: "#64748b", flexShrink: 0 }}>{notes[i]}</div>
-            </div>
+            <button
+              key={s.id}
+              onClick={() => pickStage(s.id)}
+              aria-pressed={selected}
+              title={`Show ${s.label.toLowerCase()}`}
+              style={{ display: "flex", alignItems: "center", gap: 14, width: "100%", padding: "8px 10px", margin: "2px 0", borderRadius: 8, border: "1px solid", borderColor: selected ? s.color + "66" : "transparent", background: selected ? "#f8fafc" : "transparent", cursor: "pointer", fontFamily: "inherit", textAlign: "left" }}
+            >
+              <span style={{ width: 100, flexShrink: 0, fontSize: 13, fontWeight: 600, color: "#1e293b" }}>{s.label}</span>
+              <span style={{ flex: 1, height: 30, background: "#eef2f7", borderRadius: 6, overflow: "hidden", display: "block" }}>
+                <span style={{ display: "block", height: "100%", width: barWidth(i) + "%", minWidth: counts[i] > 0 ? 4 : 0, background: s.color, borderRadius: 6, opacity: selected ? 1 : 0.6, transition: "width .3s, opacity .15s" }} />
+              </span>
+              <span style={{ width: 44, flexShrink: 0, textAlign: "right", fontSize: 18, fontWeight: 700, color: s.color }}>{counts[i]}</span>
+              <span style={{ width: 230, flexShrink: 0, fontSize: 12, color: "#64748b" }}>{notes[i]}</span>
+            </button>
           );
         })}
       </div>
